@@ -37,7 +37,7 @@ export default function Signup() {
       await supabase.from("profiles").insert({ id: data.user.id, name, email });
     }
 
-    navigate("/");
+    navigate("/app");
   };
 
   return (

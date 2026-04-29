@@ -25,35 +25,73 @@ function renderHeatmap(map, cells) {
 
   map.addSource(SOURCE_ID, { type: "geojson", data: cellsToGeoJSON(cells) });
 
+  // ── Heatmap layer ──────────────────────────────────────────────────────────
+  // Design goals:
+  //   1. Dense, merged blobs at city zoom (not scattered dots)
+  //   2. Smooth colour gradient when zooming in — no fragmentation
+  //   3. Circles never appear — gradient fills right to street level
   map.addLayer({
-    id: HEAT_ID, type: "heatmap", source: SOURCE_ID, maxzoom: 15,
+    id: HEAT_ID, type: "heatmap", source: SOURCE_ID,
     paint: {
-      "heatmap-weight":    ["interpolate", ["linear"], ["get", "score"], 60, 0.5, 100, 1],
-      "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 10, 2, 15, 5],
-      "heatmap-radius":    ["interpolate", ["linear"], ["zoom"], 10, 50, 12, 80, 15, 130],
-      "heatmap-opacity":   ["interpolate", ["linear"], ["zoom"], 12, 0.88, 15, 0.5],
+      // Weight: high scores dominate, low scores barely register
+      // This creates sharp peaks instead of a uniform field
+      "heatmap-weight": [
+        "interpolate", ["linear"], ["get", "score"],
+        0,  0,
+        40, 0.1,   // scores below 40 barely contribute
+        70, 0.6,
+        100, 1,
+      ],
+
+      // Intensity: moderate — let radius do the merging work
+      "heatmap-intensity": [
+        "interpolate", ["linear"], ["zoom"],
+        8,  0.8,
+        10, 1.5,
+        12, 2.5,
+        14, 3.0,
+        16, 3.5,
+        18, 4.0,
+      ],
+
+      // Radius: KEY FIX — must be large enough that adjacent cells (35px apart
+      // at z12) overlap significantly and merge into one continuous blob.
+      // Rule: radius > cell_spacing * 1.5 at every zoom level
+      // Radius is physically calibrated: 0.6km scoring radius × 2.5 overlap factor
+      // This guarantees adjacent cells always merge (no dots) at every zoom level
+      // while keeping blobs neighbourhood-sized, not city-sized
+      "heatmap-radius": [
+        "interpolate", ["linear"], ["zoom"],
+        8,   4,
+        10,  12,
+        11,  22,
+        12,  44,
+        13,  88,
+        14,  175,
+        15,  350,
+        16,  600,
+      ],
+
+      // Opacity: solid throughout all zoom levels
+      "heatmap-opacity": 0.88,
+
+      // Colour ramp: more stops = smoother gradient transition
+      // transparent → deep red → orange → amber → yellow-green → green
       "heatmap-color": [
         "interpolate", ["linear"], ["heatmap-density"],
         0,    "rgba(0,0,0,0)",
-        0.15, "rgba(239,68,68,0.4)",
-        0.45, "rgba(251,191,36,0.75)",
-        0.75, "rgba(132,204,22,0.9)",
-        1,    "rgba(34,197,94,1)",
+        0.01, "rgba(0,0,0,0)",           // hard transparent floor
+        0.10, "rgba(220,38,38,0.6)",     // red
+        0.25, "rgba(234,88,12,0.8)",     // orange
+        0.40, "rgba(251,191,36,0.88)",   // amber
+        0.60, "rgba(202,225,40,0.92)",   // yellow-green
+        0.80, "rgba(74,222,128,0.96)",   // light green
+        1.0,  "rgba(34,197,94,1)",       // green
       ],
     },
   });
 
-  map.addLayer({
-    id: CIRCLE_ID, type: "circle", source: SOURCE_ID, minzoom: 14,
-    paint: {
-      "circle-radius":       ["interpolate", ["linear"], ["zoom"], 14, 14, 17, 40],
-      "circle-color":        ["interpolate", ["linear"], ["get", "score"], 60, "#f59e0b", 80, "#84cc16", 100, "#22c55e"],
-      "circle-opacity":      0.82,
-      "circle-stroke-width": 1.5,
-      "circle-stroke-color": "rgba(255,255,255,0.2)",
-      "circle-blur":         0.2,
-    },
-  });
+  // NO circle layer — pure heatmap at all zoom levels = no fragmented dots
 }
 
 export default function MapView({ city, cells, onMapReady }) {

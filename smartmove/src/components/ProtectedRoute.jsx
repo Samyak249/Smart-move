@@ -13,5 +13,7 @@ export default function ProtectedRoute({ children }) {
     );
   }
 
-  return user ? children : <Navigate to="/login" replace />;
+  // Not logged in → send to landing page (not /login directly)
+  // Landing page has Sign In + Get Started buttons
+  return user ? children : <Navigate to="/" replace />;
 }

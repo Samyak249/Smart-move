@@ -46,7 +46,7 @@ export default function Home() {
       const poisRes = await fetch(`${API_BASE}/pois/fetch`, {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ city: city.name }),
+        body:    JSON.stringify({ city: city.osmName || city.name }),
       });
       if (!poisRes.ok) throw new Error(`POI fetch failed: ${poisRes.status}`);
       setIsSeedingPOI(false);
@@ -55,7 +55,7 @@ export default function Home() {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          city:      city.name,
+          city:      city.osmName || city.name,   // use OSM name for DB lookup
           centerLat: city.coords[1],
           centerLon: city.coords[0],
           priorities,
